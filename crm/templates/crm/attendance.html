@@ -1,0 +1,15 @@
+{% extends "crm/base.html" %}{% load bs_tags %}
+{% block title %}Attendance{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Attendance</h1><p>{{ day|date:"j M Y" }} ({{ day|bs }} BS)</p></div></div>
+<form class="filters" method="get">
+<select name="course" aria-label="Course" onchange="if(this.form.batch)this.form.batch.value='';this.form.submit()"><option value="">Choose a course</option>{% for c in courses %}<option value="{{ c.pk }}" {% if c.pk == course.pk %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+{% if batches %}<select name="batch" aria-label="Batch"><option value="">All batches</option>{% for b in batches %}<option value="{{ b.pk }}" {% if bid == b.pk|stringformat:"s" %}selected{% endif %}>{{ b.name }}</option>{% endfor %}</select>{% endif %}
+<input type="date" name="date" value="{{ day|date:'Y-m-d' }}" aria-label="Date"><button class="btn ghost">Show</button></form>
+{% if rows %}<form method="post">{% csrf_token %}<input type="hidden" name="course" value="{{ course.pk }}"><input type="hidden" name="batch" value="{{ bid }}"><input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}">
+<div class="panel tablewrap"><table><tr><th>Present</th><th>Student</th><th>Batch</th><th class="num">Attendance so far</th></tr>
+{% for e in rows %}<tr><td><input type="checkbox" name="present" value="{{ e.pk }}" aria-label="{{ e.student.full_name }} present" {% if e.mark %}checked{% endif %}><input type="hidden" name="shown" value="{{ e.pk }}"></td><td>{{ e.student.full_name }}</td><td>{{ e.batch.name|default:"—" }}</td>
+<td class="num">{% if e.percent is not None %}{{ e.percent }}% ({{ e.there }}/{{ e.total }}){% else %}—{% endif %}</td></tr>{% endfor %}</table></div>
+<button class="btn">Save attendance</button></form>
+{% elif course %}<div class="empty">No active students in this course on that date.</div>{% endif %}
+{% endblock %}

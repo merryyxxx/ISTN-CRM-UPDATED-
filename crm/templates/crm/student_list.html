@@ -1,0 +1,53 @@
+{% extends "crm/base.html" %}{% load crm_tags %}
+{% block title %}Students{% endblock %}
+{% block content %}
+{% can 'students.edit' as ce %}{% can 'fees.view' as cf %}
+<div class="head"><div><h1>Students</h1><p>Organised by the month each student enrolled. Pick a month tab, or search all students.</p></div>
+{% if ce %}<a class="btn" href="{% url 'crm:student_new' %}">New student</a>{% endif %}</div>
+
+<div class="tabs" role="tablist" aria-label="Enrolment months">
+  {% for t in tabs %}<a role="tab" href="?month={{ t.key }}" class="tab{% if month == t.key %} on{% endif %}">{{ t.label }} <span class="cnt">{{ t.n }}</span></a>{% endfor %}
+  <a role="tab" href="?month=all" class="tab{% if month == 'all' %} on{% endif %}">All students <span class="cnt">{{ all_count }}</span></a>
+</div>
+
+<div class="panel gridpanel">
+<form class="filters" method="get" style="margin-bottom:.8rem">
+  <input type="hidden" name="month" value="{{ month }}">
+  <input name="q" value="{{ f.q }}" placeholder="Name or full phone number{% if mode == 'month' %} or course{% endif %}" aria-label="Search" style="min-width:240px">
+  <select name="course" aria-label="Course"><option value="">Any course</option>{% for c in courses %}<option value="{{ c.pk }}" {% if f.course == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+  <select name="status" aria-label="Status"><option value="">Any status</option>{% for v,l in statuses %}<option value="{{ v }}" {% if f.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  {% if mode == 'month' and cf %}<select name="fee" aria-label="Fee status"><option value="">Paid and pending</option><option value="pending" {% if f.fee == 'pending' %}selected{% endif %}>Fees pending</option><option value="paid" {% if f.fee == 'paid' %}selected{% endif %}>Fully paid</option></select>{% endif %}
+  <button class="btn ghost sm">Filter</button>
+  {% if f.q or f.course or f.status or f.fee %}<a href="?month={{ month }}">Clear</a>{% endif %}
+</form>
+
+{% if mode == 'month' %}
+  <div class="grid g3" style="margin-bottom:.9rem">
+    <div class="stat" style="padding:.2rem 0"><div class="n">{{ n_students }}</div><div class="l">students · {{ n_rows }} enrolment{{ n_rows|pluralize }} in {{ label }}{% if n_dropped %} ({{ n_dropped }} dropped){% endif %}</div></div>
+    {% if cf %}<div class="stat" style="padding:.2rem 0"><div class="n">{{ sum_paid|money }}</div><div class="l">collected of {{ sum_fee|money }} in fees</div></div>
+    <div class="stat {% if sum_pending > 0 %}bad{% endif %}" style="padding:.2rem 0"><div class="n">{{ sum_pending|money }}</div><div class="l">still pending from {{ label }} enrolments</div></div>{% endif %}
+  </div>
+  {% if page %}<div class="tablewrap"><table>
+    <tr><th class="num">#</th><th>Student</th><th>Phone</th><th>Course</th><th>Class timing</th><th>Enrolled</th>
+      {% if cf %}<th class="num">Net fee</th><th class="num">Paid</th><th class="num">Pending</th>{% endif %}<th>Status</th></tr>
+    {% for e in page %}<tr>
+      <td class="num muted">{{ page.start_index|add:forloop.counter0 }}</td>
+      <td><a href="{% url 'crm:student_detail' e.student_id %}">{{ e.student.full_name }}</a></td>
+      <td>{{ e.student.phone|phone_local }}</td>
+      <td>{% if cf %}<a href="{% url 'crm:enrollment_detail' e.pk %}">{{ e.course.name }}</a>{% else %}{{ e.course.name }}{% endif %}</td>
+      <td>{% if e.batch %}{{ e.batch.schedule|default:e.batch.name }}{% else %}—{% endif %}</td>
+      <td>{{ e.enrolled_on|date:"j M Y" }}</td>
+      {% if cf %}<td class="num">{{ e.net_fee_db|money }}</td><td class="num">{{ e.paid_db|money }}</td>
+      <td class="num {% if e.balance_db > 0 and e.status == 'ACTIVE' %}over{% endif %}">{% if e.balance_db > 0 %}{{ e.balance_db|money }}{% else %}<span class="ok">Paid</span>{% endif %}</td>{% endif %}
+      <td><span class="badge s-{{ e.status|lower }}">{{ e.get_status_display }}</span></td></tr>{% endfor %}
+  </table></div>
+  {% include "crm/_pager.html" %}
+  {% else %}<div class="empty">No enrolments match in {{ label }}.</div>{% endif %}
+{% else %}
+  {% if page %}<div class="tablewrap"><table><tr><th>Name</th><th>Phone</th><th>Status</th><th>Joined</th></tr>
+  {% for s in page %}<tr><td><a href="{% url 'crm:student_detail' s.pk %}">{{ s.full_name }}</a></td><td>{{ s.phone|phone_local }}</td>
+  <td><span class="badge s-{{ s.status|lower }}">{{ s.get_status_display }}</span></td><td>{{ s.joined_on|date:"j M Y" }}</td></tr>{% endfor %}</table></div>
+  {% include "crm/_pager.html" %}{% else %}<div class="empty">No students match.</div>{% endif %}
+{% endif %}
+</div>
+{% endblock %}

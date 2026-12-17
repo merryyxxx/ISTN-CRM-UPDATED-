@@ -1,0 +1,8 @@
+.env
+*.sqlite3
+backups/
+staticfiles/
+__pycache__/
+*.pyc
+venv/
+.venv/

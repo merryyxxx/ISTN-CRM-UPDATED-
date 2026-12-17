@@ -1,0 +1,22 @@
+{% extends "crm/base.html" %}{% load crm_tags %}
+{% block title %}Pending fees{% endblock %}
+{% block content %}
+{% can 'reminders' as crem %}{% can 'finance.view' as cfin %}
+<div class="head"><div><h1>Pending fees</h1><p>{{ page.paginator.count }} enrolment{{ page.paginator.count|pluralize }} · {{ total|money }} still to collect</p></div>
+<div class="actions">
+  {% if crem %}<form method="post" action="{% url 'crm:run_reminders' %}" onsubmit="return confirm('Send all reminders that are due today?')">{% csrf_token %}<button class="btn">Send due reminders now</button></form>{% endif %}
+  {% if cfin %}<a class="btn ghost" href="{% url 'crm:export_pending' %}">Export CSV</a>{% endif %}
+</div></div>
+{% if crem and not whatsapp_ready %}<div class="note">WhatsApp is not connected yet, so reminders are saved as “simulated” and nothing is sent.</div>{% endif %}
+<form class="filters" method="get"><input name="q" value="{{ q }}" placeholder="Student or course" aria-label="Search">
+<label><input type="checkbox" name="overdue" value="1" {% if overdue_only %}checked{% endif %}> Overdue only</label><button class="btn ghost">Filter</button></form>
+<div class="panel tablewrap">
+{% if page %}<table><tr><th>Student</th><th>Course</th><th>Next due</th><th class="num">Overdue now</th><th class="num">Pending</th><th></th></tr>
+{% for e in page %}<tr>
+ <td><a href="{% url 'crm:enrollment_detail' e.pk %}">{{ e.student.full_name }}</a></td><td>{{ e.course.name }}</td>
+ <td>{% if e.due.due_date %}<span {% if e.due.days_overdue > 0 %}class="over"{% endif %}>{{ e.due.due_date|date:"j M Y" }}</span>{% if e.due.days_overdue > 0 %} <span class="muted">({{ e.due.days_overdue }} days)</span>{% endif %}{% else %}<span class="muted">no due date</span>{% endif %}</td>
+ <td class="num {% if e.due.due_now > 0 %}over{% endif %}">{% if e.due.due_now > 0 %}{{ e.due.due_now|money }}{% else %}—{% endif %}</td>
+ <td class="num">{{ e.balance_db|money }}</td>
+ <td style="white-space:nowrap"><a class="btn ghost sm" href="{% url 'crm:enrollment_bill' e.pk %}" target="_blank">Bill</a>{% if crem %} <form method="post" action="{% url 'crm:enrollment_remind' e.pk %}" style="display:inline">{% csrf_token %}<button class="btn ghost sm">Remind</button></form>{% endif %}</td></tr>{% endfor %}
+</table>{% include "crm/_pager.html" %}{% else %}<div class="empty">No pending fees. Everything is collected.</div>{% endif %}</div>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "crm/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="head"><div><h1>{{ title }}</h1></div><a class="btn ghost" href="{{ back_url }}">Cancel</a></div>
+<div class="panel">
+  {% if note %}<div class="note">{{ note }}</div>{% endif %}
+  <form method="post" novalidate>{% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="fields">
+    {% for f in form %}
+      <div class="field">
+        {% if f.field.widget.input_type == 'checkbox' %}<label>{{ f }} {{ f.label }}</label>
+        {% else %}<label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% endif %}
+        {% if f.help_text %}<div class="help">{{ f.help_text }}</div>{% endif %}
+        {{ f.errors }}
+      </div>
+    {% endfor %}
+    </div>
+    <p><button class="btn" type="submit">{{ submit|default:"Save" }}</button></p>
+  </form>
+  {% if delete_url %}<form method="post" action="{{ delete_url }}" onsubmit="return confirm('Delete this sheet? Its leads are kept and moved to Unsorted.')">{% csrf_token %}
+    <button class="btn danger sm" type="submit">Delete this sheet</button></form>{% endif %}
+</div>
+{% endblock %}
+{% block scripts %}{% if course_fees %}
+{{ course_fees|json_script:"course-fees" }}
+<script>
+(function(){
+  var fees=JSON.parse(document.getElementById('course-fees').textContent);
+  var c=document.getElementById('id_course'), f=document.getElementById('id_total_fee');
+  if(!c||!f) return;
+  c.addEventListener('change',function(){ if(fees[c.value]!==undefined && (f.value===''||f.dataset.auto==='1')){f.value=fees[c.value];f.dataset.auto='1';} });
+  f.addEventListener('input',function(){f.dataset.auto='0';});
+})();
+</script>{% endif %}{% endblock %}

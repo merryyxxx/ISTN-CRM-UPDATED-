@@ -1,0 +1,28 @@
+{% extends "crm/base.html" %}{% load crm_tags %}
+{% block title %}{{ student.full_name }}{% endblock %}
+{% block content %}
+{% can 'students.edit' as ce %}{% can 'enroll' as cen %}{% can 'fees.view' as cfb %}
+<div class="head"><div><h1>{{ student.full_name }}</h1><p><span class="badge s-{{ student.status|lower }}">{{ student.get_status_display }}</span>
+ {% if student.whatsapp_opt_out %}<span class="badge s-failed">Opted out of WhatsApp</span>{% endif %}</p></div>
+<div class="actions">{% if cfb and enrollments %}<a class="btn ghost" href="{% url 'crm:student_bill' student.pk %}" target="_blank" title="One PDF with every course, what was paid and what is due">Statement (PDF)</a>{% endif %}{% wa_button 'student' student.pk %}{% if cen %}<a class="btn" href="{% url 'crm:enrollment_new' student.pk %}">Enrol in a course</a>{% endif %}
+{% if ce %}<a class="btn ghost" href="{% url 'crm:student_edit' student.pk %}">Edit</a>{% endif %}</div></div>
+<div class="grid g2">
+<div class="panel"><h2>Profile</h2><dl class="kv">
+<dt>Phone</dt><dd>{{ student.phone|phone }}</dd><dt>Email</dt><dd>{{ student.email|default:"—" }}</dd>
+<dt>Guardian</dt><dd>{{ student.guardian_name|default:"—" }}{% if student.guardian_phone %} · {{ student.guardian_phone|phone }}{% endif %}</dd>
+<dt>Address</dt><dd>{{ student.address|default:"—" }}</dd><dt>ID number</dt><dd>{{ student.id_number|default:"—" }}</dd>
+<dt>Date of birth</dt><dd>{{ student.date_of_birth|date:"j M Y"|default:"—" }}</dd><dt>Joined</dt><dd>{{ student.joined_on|date:"j M Y" }}</dd></dl>
+{% if student.notes %}<h3 style="margin-top:1rem">Notes</h3><p style="white-space:pre-wrap">{{ student.notes }}</p>{% endif %}</div>
+<div class="panel"><h2>Courses and fees</h2>
+{% can 'fees.view' as cf %}
+{% for e in enrollments %}<div class="log"><div class="item">
+  <a href="{% if cf %}{% url 'crm:enrollment_detail' e.pk %}{% else %}#{% endif %}"><strong>{{ e.course.name }}</strong></a>
+  <span class="badge s-{{ e.status|lower }}">{{ e.get_status_display }}</span>
+  <div class="muted">{{ e.batch|default:"No batch" }} · enrolled {{ e.enrolled_on|date:"j M Y" }}</div>
+  {% if cf %}<div>Net {{ e.net_fee_db|money }} · Paid {{ e.paid_db|money }} ·
+   {% if e.balance_db > 0 %}<span class="over">Pending {{ e.balance_db|money }}</span>{% else %}<span class="ok">Fully paid</span>{% endif %}</div>{% endif %}
+</div></div>{% empty %}<div class="empty">Not enrolled in any course yet.</div>{% endfor %}</div>
+</div>
+{% if messages_log and cf %}<div class="panel"><h2>Recent WhatsApp messages</h2><table>
+{% for m in messages_log %}<tr><td>{{ m.created_at|date:"j M, H:i" }}</td><td><span class="badge s-{{ m.status|lower }}">{{ m.get_status_display }}</span></td><td class="muted">{{ m.body_preview|truncatechars:90 }}</td></tr>{% endfor %}</table></div>{% endif %}
+{% endblock %}

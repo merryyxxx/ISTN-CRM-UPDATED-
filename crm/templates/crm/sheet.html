@@ -1,0 +1,168 @@
+{% extends "crm/base.html" %}{% load crm_tags %}
+{% block title %}Leads – {{ label }}{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Leads</h1><p>Type straight into the grid, it saves as you go. One tab per course.</p></div>
+<div class="actions">
+  {% if can_edit %}<button type="button" class="btn ghost" id="pastebtn">Paste rows</button>{% endif %}
+  {% if can_msg %}<a class="btn ghost" href="{% url 'crm:message_compose' %}?audience=leads{% if sheet %}&sheet={{ sheet.pk }}{% elif ref == 'unsorted' %}&sheet=unsorted{% endif %}">Message this sheet</a>{% endif %}
+  <a class="btn ghost" href="{% url 'crm:lead_list' %}">List view</a>
+</div></div>
+
+<div class="tabs" role="tablist" aria-label="Lead sheets">
+  {% for s in sheets %}<a role="tab" href="{% url 'crm:sheet_view' s.pk %}" class="tab{% if ref == s.pk|stringformat:'s' %} on{% endif %}">{{ s.name }} <span class="cnt">{{ s.n }}</span></a>{% endfor %}
+  {% if unsorted_count or ref == 'unsorted' %}<a role="tab" href="{% url 'crm:sheet_view' 'unsorted' %}" class="tab{% if ref == 'unsorted' %} on{% endif %}">Unsorted <span class="cnt">{{ unsorted_count }}</span></a>{% endif %}
+  <a role="tab" href="{% url 'crm:sheet_view' 'all' %}" class="tab{% if ref == 'all' %} on{% endif %}">All leads <span class="cnt">{{ all_count }}</span></a>
+  {% if can_edit %}<a href="{% url 'crm:sheet_new' %}" class="tab add" title="Add a new sheet">+ New sheet</a>
+  {% if sheet %}<a href="{% url 'crm:sheet_rename' sheet.pk %}" class="tab add" title="Rename or delete this sheet">⚙ Sheet settings</a>{% endif %}{% endif %}
+</div>
+
+<div class="panel gridpanel">
+  <div class="toolbar">
+    <form method="get" class="filters" style="margin:0">
+      <input name="q" value="{{ f.q }}" placeholder="Search name or phone" aria-label="Search">
+      <select name="status" aria-label="Filter by status"><option value="">Any status</option>{% for v, l in statuses %}<option value="{{ v }}" {% if f.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      <label><input type="checkbox" name="due" value="1" {% if f.due == '1' %}checked{% endif %}> Follow-up due</label>
+      <button class="btn ghost sm">Filter</button>
+    </form>
+    <span class="grow"></span>
+    {% if can_msg %}<label class="muted">Message <select id="watpl" aria-label="Message used by the row WhatsApp buttons">
+      {% for t in wa_templates %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}</select></label>
+    {% if senders %}<label class="muted">From <select id="wasender" aria-label="WhatsApp number to send from">
+      {% for x in senders %}<option value="{{ x.pk }}" {% if x.pk == current_sender.pk %}selected{% endif %}>{{ x.label }} · {{ x.phone_display }}</option>{% endfor %}</select></label>{% endif %}{% endif %}
+  </div>
+  {% if can_edit or can_msg %}
+  <div class="bulkbar" id="bulkbar" hidden>
+    <strong><span id="selcount">0</span> selected</strong>
+    {% if can_msg %}<button type="button" class="btn sm" id="bulkmsg">Message selected</button>{% endif %}
+    {% if can_edit %}<label>Move to <select id="moveto" aria-label="Move selected rows to a sheet"><option value="">choose…</option>
+      {% for s in sheets %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}<option value="unsorted">Unsorted</option></select></label>
+    <label>Set status <select id="setstatus" aria-label="Set status of selected rows"><option value="">choose…</option>{% for v, l in statuses %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>{% endif %}
+  </div>{% endif %}
+  <p class="muted" id="sheet-status" role="status" aria-live="polite" style="margin:.3rem 0 .5rem;min-height:1.2em"></p>
+  <div class="gridwrap">
+  <table class="sheet">
+    <thead><tr>
+      <th class="sel"><input type="checkbox" id="selall" aria-label="Select all rows"></th><th class="rn">#</th>
+      <th><a href="?{% if qstr %}{{ qstr }}&{% endif %}sort={% if sort == 'name' %}-name{% else %}name{% endif %}">Name</a></th>
+      <th>Phone</th>
+      <th><a href="?{% if qstr %}{{ qstr }}&{% endif %}sort=course">Course</a></th>
+      <th>Source</th>
+      <th><a href="?{% if qstr %}{{ qstr }}&{% endif %}sort=status">Status</a></th>
+      <th><a href="?{% if qstr %}{{ qstr }}&{% endif %}sort=followup">Follow-up</a></th>
+      <th>Notes</th><th>Assigned</th>
+      <th><a href="?{% if qstr %}{{ qstr }}&{% endif %}sort={% if sort == '-contacted' %}contacted{% else %}-contacted{% endif %}">Last contact</a></th>
+      <th></th></tr></thead>
+    <tbody id="grid-body">
+      {% for lead in page %}{% include "crm/_sheet_row.html" %}{% endfor %}
+      {% if can_edit %}{% with lead=None %}{% include "crm/_sheet_row.html" %}{% endwith %}{% endif %}
+    </tbody>
+  </table>
+  </div>
+  {% include "crm/_pager.html" %}
+  {% if not page and not can_edit %}<div class="empty">No leads in this sheet.</div>{% endif %}
+</div>
+
+{% if can_edit %}<dialog id="pastebox"><form method="dialog" id="pasteform">
+  <h2>Paste rows from Google Sheets or Excel</h2>
+  <p class="muted">Copy cells in your sheet and paste below. Columns in this order: <strong>Name, Phone, Course, Source, Notes</strong>. Or include a header row (Name, Phone/Contact, Course, Source, Status, Notes) and any order works. Phones already in your leads are skipped.</p>
+  <textarea id="pastetext" rows="10" style="width:100%" placeholder="Name&#9;Phone&#9;Course&#9;Source&#9;Notes"></textarea>
+  <p id="pastemsg" class="muted" role="status"></p>
+  <div class="actions"><button type="button" class="btn" id="pastego">Add rows</button><button type="button" class="btn ghost" id="pasteclose">Close</button></div>
+</form></dialog>{% endif %}
+{% if can_msg %}<form method="post" action="{% url 'crm:message_compose' %}" id="msgform" hidden>{% csrf_token %}<input name="audience" value="leads"><input name="ids" id="msgids"></form>{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+  var csrf=document.cookie.split('; ').find(function(r){return r.startsWith('csrftoken=')});
+  csrf=csrf?decodeURIComponent(csrf.split('=')[1]):'{{ csrf_token }}';
+  var tbody=document.getElementById('grid-body'), statusEl=document.getElementById('sheet-status');
+  var rowUrl='{% url "crm:sheet_row" ref %}', cellUrl='{% url "crm:sheet_cell" %}', bulkUrl='{% url "crm:sheet_bulk" %}', pasteUrl='{% url "crm:sheet_paste" ref %}';
+  function post(url,data){return fetch(url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRFToken':csrf},body:JSON.stringify(data)}).then(function(r){return r.json().then(function(j){return {ok:r.ok,body:j};});});}
+  function say(t,bad){statusEl.textContent=t;statusEl.style.color=bad?'var(--bad)':'var(--muted)';if(!bad){setTimeout(function(){if(statusEl.textContent===t)statusEl.textContent='';},2500);}}
+  function flash(el,cls){el.classList.add(cls);setTimeout(function(){el.classList.remove(cls);},900);}
+  function localPhone(v){return v&&v.indexOf('977')===0&&v.length===13?v.slice(3):(v?'+'+v:'');}
+
+  // ---- save a changed cell
+  tbody.addEventListener('change',function(e){
+    var el=e.target;
+    if(el.classList.contains('rowsel')){updateSel();return;}
+    var field=el.dataset&&el.dataset.field; if(!field)return;
+    var tr=el.closest('tr'); if(tr.classList.contains('draft'))return;
+    post(cellUrl,{id:tr.dataset.id,field:field,value:el.value}).then(function(r){
+      if(r.ok){flash(el,'saved');say('Saved');
+        if(field==='phone'&&r.body.value!==null)el.value=localPhone(r.body.value);
+        if(field==='status'){el.className='st s-'+el.value.toLowerCase();}
+        if(r.body.warning)say(r.body.warning,true);
+      }else{flash(el,'err');say(r.body.error||'Could not save.',true);}
+    }).catch(function(){say('Could not reach the server.',true);});
+  });
+
+  // ---- new (draft) row: saves on Enter or when you leave the row
+  function draft(){return tbody.querySelector('tr.draft');}
+  function commitDraft(focusNext){
+    var tr=draft(); if(!tr||tr.dataset.busy)return;
+    var f={}; tr.querySelectorAll('[data-field]').forEach(function(el){if(el.value)f[el.dataset.field]=el.value;});
+    if(!f.name&&!f.phone)return;
+    tr.dataset.busy='1';
+    post(rowUrl,{fields:f}).then(function(r){
+      delete tr.dataset.busy;
+      if(!r.ok){say(r.body.error||'Could not add the row.',true);return;}
+      tr.insertAdjacentHTML('beforebegin',r.body.html); say('Row added');
+      tr.querySelectorAll('[data-field]').forEach(function(el){el.value=el.dataset.default||'';});
+      if(focusNext)tr.querySelector('[data-field=name]').focus();
+    }).catch(function(){delete tr.dataset.busy;say('Could not reach the server.',true);});
+  }
+  tbody.addEventListener('focusout',function(e){
+    var tr=e.target.closest&&e.target.closest('tr.draft'); if(!tr)return;
+    setTimeout(function(){if(!tr.contains(document.activeElement))commitDraft(false);},0);
+  });
+
+  // ---- keyboard: Enter / arrows move like a spreadsheet
+  function moveV(el,d){var tr=el.closest('tr'),t=d>0?tr.nextElementSibling:tr.previousElementSibling;
+    if(t){var n=t.querySelector('[data-field="'+el.dataset.field+'"]');if(n){n.focus();if(n.select)n.select();}}}
+  tbody.addEventListener('keydown',function(e){
+    var el=e.target; if(!el.dataset||!el.dataset.field)return;
+    var tr=el.closest('tr');
+    if(e.key==='Enter'&&el.tagName==='INPUT'){e.preventDefault();
+      if(tr.classList.contains('draft'))commitDraft(true);else{el.blur();moveV(el,1);}}
+    else if((e.key==='ArrowDown'||e.key==='ArrowUp')&&el.tagName==='INPUT'&&el.type==='text'){e.preventDefault();moveV(el,e.key==='ArrowDown'?1:-1);}
+  });
+
+  // ---- selection and bulk actions
+  var bar=document.getElementById('bulkbar'), selall=document.getElementById('selall');
+  function ids(){return Array.prototype.map.call(tbody.querySelectorAll('.rowsel:checked'),function(c){return c.closest('tr').dataset.id;});}
+  function updateSel(){var n=ids().length; if(bar){bar.hidden=n===0;document.getElementById('selcount').textContent=n;}}
+  if(selall)selall.addEventListener('change',function(){tbody.querySelectorAll('.rowsel').forEach(function(c){c.checked=selall.checked;});updateSel();});
+  var bm=document.getElementById('bulkmsg');
+  if(bm)bm.addEventListener('click',function(){document.getElementById('msgids').value=ids().join(',');document.getElementById('msgform').submit();});
+  function bulk(action,sel){if(!sel.value)return;post(bulkUrl,{ids:ids(),action:action,value:sel.value}).then(function(r){
+    if(r.ok){location.reload();}else{say(r.body.error||'Failed.',true);sel.value='';}});}
+  var mv=document.getElementById('moveto'),ss=document.getElementById('setstatus');
+  if(mv)mv.addEventListener('change',function(){bulk('move',mv);});
+  if(ss)ss.addEventListener('change',function(){bulk('status',ss);});
+
+  // ---- WhatsApp buttons use the template picked in the toolbar
+  var wt=document.getElementById('watpl'), ws=document.getElementById('wasender');
+  tbody.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a.wa'); if(!a)return;
+    var q=[]; if(wt&&wt.value)q.push('t='+wt.value); if(ws&&ws.value)q.push('n='+ws.value);
+    a.href=a.dataset.base+(q.length?'?'+q.join('&'):'');});
+
+  // ---- paste rows
+  var box=document.getElementById('pastebox');
+  if(box){
+    document.getElementById('pastebtn').addEventListener('click',function(){box.showModal();document.getElementById('pastetext').focus();});
+    document.getElementById('pasteclose').addEventListener('click',function(){box.close();});
+    document.getElementById('pastego').addEventListener('click',function(){
+      var msg=document.getElementById('pastemsg'); msg.textContent='Adding…';
+      post(pasteUrl,{text:document.getElementById('pastetext').value}).then(function(r){
+        if(!r.ok){msg.textContent=r.body.error||'Failed.';return;}
+        var t=r.body.created+' row(s) added.'+(r.body.skipped_count?' Skipped '+r.body.skipped_count+': '+r.body.skipped.join('; '):'');
+        msg.textContent=t; if(r.body.created){setTimeout(function(){location.reload();},r.body.skipped_count?3500:700);}
+      });
+    });
+  }
+})();
+</script>
+{% endblock %}

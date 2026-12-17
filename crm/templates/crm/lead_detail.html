@@ -1,0 +1,29 @@
+{% extends "crm/base.html" %}{% load crm_tags %}
+{% block title %}{{ lead.name }}{% endblock %}
+{% block content %}
+{% can 'leads.edit' as ce %}{% can 'enroll' as cen %}
+<div class="head"><div><h1>{{ lead.name }}</h1><p><span class="badge s-{{ lead.status|lower }}">{{ lead.get_status_display }}</span> · {{ lead.get_source_display }}</p></div>
+<div class="actions">
+  {% if cen and lead.is_open %}<form method="post" action="{% url 'crm:lead_convert' lead.pk %}">{% csrf_token %}<button class="btn">Enrol as student</button></form>{% endif %}
+  {% wa_button 'lead' lead.pk %}
+  {% if ce %}<a class="btn ghost" href="{% url 'crm:lead_edit' lead.pk %}">Edit</a>{% endif %}
+</div></div>
+<div class="grid g2">
+<div class="panel"><h2>Details</h2>
+  <dl class="kv"><dt>Phone</dt><dd>{{ lead.phone|phone }}</dd><dt>Email</dt><dd>{{ lead.email|default:"—" }}</dd>
+  <dt>Interested in</dt><dd>{{ lead.course_interest|default:"—" }}</dd><dt>Assigned to</dt><dd>{{ lead.assigned_to|default:"—" }}</dd>
+  <dt>Next follow-up</dt><dd>{{ lead.next_followup|date:"j M Y"|default:"—" }}</dd><dt>Added</dt><dd>{{ lead.created_at|date:"j M Y, H:i" }}</dd>
+  {% if lead.student %}<dt>Student record</dt><dd><a href="{% url 'crm:student_detail' lead.student.pk %}">{{ lead.student }}</a></dd>{% endif %}</dl>
+  {% if lead.notes %}<h3 style="margin-top:1rem">Notes</h3><p style="white-space:pre-wrap">{{ lead.notes }}</p>{% endif %}
+  {% if ce %}<form method="post" action="{% url 'crm:lead_status' lead.pk %}" class="actions" style="margin-top:1rem">{% csrf_token %}
+    <select name="status" aria-label="Change status">{% for v,l in statuses %}<option value="{{ v }}" {% if lead.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+    <button class="btn ghost sm">Update status</button></form>{% endif %}
+</div>
+<div class="panel"><h2>Conversation log</h2>
+  {% if ce %}<form method="post" action="{% url 'crm:lead_note' lead.pk %}">{% csrf_token %}
+    <div class="field">{{ note_form.text }}</div>
+    <p class="actions"><label>Next follow-up {{ note_form.next_followup }}</label> <button class="btn sm">Add note</button></p></form>{% endif %}
+  <div class="log">{% for n in lead.log.all %}<div class="item">{{ n.text|linebreaksbr }}<div class="muted">{{ n.created_by|default:"System" }} · {{ n.created_at|date:"j M Y, H:i" }}</div></div>
+  {% empty %}<div class="empty">No notes yet.</div>{% endfor %}</div>
+</div></div>
+{% endblock %}

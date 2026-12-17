@@ -1,0 +1,14 @@
+{% extends "crm/base.html" %}{% load crm_tags %}
+{% block title %}WhatsApp numbers{% endblock %}
+{% block content %}
+<div class="head"><div><h1>WhatsApp numbers</h1><p>The numbers staff can choose to send from.</p></div><a class="btn" href="{% url 'crm:sender_new' %}">Add a number</a></div>
+<div class="panel tablewrap"><table><tr><th>Name</th><th>Number</th><th>Chats open in</th><th>Active</th><th></th></tr>
+{% for x in items %}<tr {% if not x.is_active %}style="opacity:.5"{% endif %}><td>{{ x.label }}</td><td>{{ x.phone_display }}</td><td>{{ x.get_link_style_display }}</td>
+<td>{% if x.is_active %}Yes{% else %}No{% endif %}</td><td><a href="{% url 'crm:sender_edit' x.pk %}">Edit</a></td></tr>
+{% empty %}<tr><td colspan="5" class="empty">No numbers yet.</td></tr>{% endfor %}</table></div>
+<div class="panel"><h2>How “Send from” works</h2>
+<p>Choosing a number tells the CRM <strong>which number this message belongs to</strong>: it is shown before you send, saved with every message in Message history, and shown at the top of a bulk queue.</p>
+<p><strong>WhatsApp itself decides the actual sender.</strong> A chat link cannot switch accounts. The message goes from whichever WhatsApp account is logged in where the chat opens. So keep each number logged in on its own place:</p>
+<ul><li><strong>On a phone:</strong> the WhatsApp Business app for that number. Open the CRM there.</li>
+<li><strong>On a computer:</strong> one Chrome (or Edge) <em>profile</em> per number, each signed in to WhatsApp Web with that number. Open the CRM in the matching profile, and set the number to open chats in <em>WhatsApp Web</em>.</li></ul></div>
+{% endblock %}

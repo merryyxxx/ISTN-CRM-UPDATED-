@@ -1,0 +1,9 @@
+{% extends "crm/base.html" %}{% load crm_tags bs_tags %}
+{% block title %}Certificates{% endblock %}
+{% block content %}{% can 'students.edit' as cedit %}
+<div class="head"><div><h1>Certificates</h1><p>Issuing a certificate also marks the enrolment as completed.</p></div></div>
+<form class="filters" method="get"><input name="q" value="{{ q }}" placeholder="Student or course" aria-label="Search"><button class="btn ghost">Search</button></form>
+<div class="panel tablewrap">{% if rows %}<table><tr><th>Student</th><th>Course</th><th class="num">Fee pending</th><th>Certificate</th></tr>
+{% for e in rows %}<tr><td>{{ e.student.full_name }}</td><td>{{ e.course.name }}</td><td class="num">{{ e.balance_db|money }}</td>
+<td>{% if e.certificate %}<a href="{% url 'crm:certificate_pdf' e.certificate.pk %}">{{ e.certificate.number }}</a> <span class="muted">{{ e.certificate.issued_on|bs }}</span>{% elif cedit %}<form method="post" action="{% url 'crm:certificate_issue' e.pk %}" onsubmit="return confirm('Mark as completed and issue the certificate?')">{% csrf_token %}<button class="btn ghost sm">Issue certificate</button></form>{% else %}—{% endif %}</td></tr>{% endfor %}</table>{% else %}<div class="empty">No enrolments found.</div>{% endif %}</div>
+{% endblock %}

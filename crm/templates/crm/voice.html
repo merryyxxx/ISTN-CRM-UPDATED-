@@ -1,0 +1,88 @@
+{% extends "crm/base.html" %}
+{% block title %}Voice command{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Voice command</h1><p>Say what you want done. You will always see a confirmation before anything is saved.</p></div></div>
+<div class="panel">
+  <div class="voicebox">
+    <button type="button" class="mic" id="mic" aria-label="Start speaking" title="Click, then speak">🎤</button>
+    <div style="flex:1;min-width:260px">
+      <label for="transcript" class="muted">What I heard (you can also type or edit)</label>
+      <textarea id="transcript" rows="2" style="width:100%" placeholder="Add Ram Shrestha 9841234567 as new enrolment in Digital Marketing"></textarea>
+      <div class="actions" style="margin-top:.5rem">
+        <button type="button" class="btn" id="go">Do it</button>
+        <select id="lang" aria-label="Speech language"><option value="en-IN">English</option><option value="ne-NP">नेपाली (Nepali)</option><option value="hi-IN">हिन्दी</option></select>
+        <span class="muted" id="status"></span>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="result"></div>
+<div class="grid g2">
+<div class="panel"><h2>Things you can say</h2><ul class="eg">
+ <li>“Add Ram Shrestha, 9841234567, as new enrolment in Digital Marketing”</li>
+ <li>“Add new lead Sita Rai 9812345678 for Python from Facebook”</li>
+ <li>“Record payment of 5000 from Ram Shrestha by eSewa”</li>
+ <li>“Send reminder to Ram Shrestha”</li>
+ <li>“How much is pending for Ram Shrestha”</li></ul>
+ <p class="muted">Understanding mode: <strong>{{ engine }}</strong>{% if engine == 'rules' %} (simple English patterns, nothing leaves this server){% else %} (the sentence, including any names and phone numbers, is sent to the AI provider to be understood){% endif %}.</p></div>
+<div class="panel"><h2>Recent commands</h2>{% for c in recent %}<div class="log"><div class="item"><span class="badge">{{ c.get_status_display }}</span> {{ c.action|default:"?" }}<div class="muted">{{ c.created_at|date:"j M, H:i" }} {{ c.result }}</div></div></div>{% empty %}<div class="empty">Nothing yet.</div>{% endfor %}</div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  var csrf=document.cookie.split('; ').find(function(r){return r.startsWith('csrftoken=')});
+  csrf=csrf?decodeURIComponent(csrf.split('=')[1]):'{{ csrf_token }}';
+  var mic=document.getElementById('mic'), box=document.getElementById('transcript'), res=document.getElementById('result'),
+      st=document.getElementById('status'), lang=document.getElementById('lang'), go=document.getElementById('go');
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition, rec=null, listening=false;
+  function esc(s){var d=document.createElement('div');d.textContent=s==null?'':String(s);return d.innerHTML;}
+  if(!SR){mic.disabled=true;mic.title='Speech recognition is not supported in this browser. Use Chrome or Edge, or type your command.';st.textContent='Microphone not supported here. Type your command instead.';}
+  else{
+    mic.addEventListener('click',function(){
+      if(listening){rec.stop();return;}
+      rec=new SR();rec.lang=lang.value;rec.interimResults=true;rec.continuous=false;
+      rec.onstart=function(){listening=true;mic.classList.add('rec');st.textContent='Listening…';};
+      rec.onresult=function(e){var t='';for(var i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;box.value=t;};
+      rec.onerror=function(e){st.textContent='Microphone problem: '+e.error;};
+      rec.onend=function(){listening=false;mic.classList.remove('rec');if(box.value.trim()){st.textContent='';send();}else{st.textContent='I did not hear anything.';}};
+      rec.start();
+    });
+  }
+  go.addEventListener('click',send);
+  box.addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}});
+  function post(url,data){return fetch(url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRFToken':csrf},body:JSON.stringify(data)}).then(function(r){return r.json().then(function(j){return {status:r.status,body:j};});});}
+  function send(){
+    var t=box.value.trim(); if(!t)return; st.textContent='Understanding…'; res.innerHTML='';
+    post('{% url "crm:voice_parse" %}',{transcript:t}).then(function(r){st.textContent='';
+      if(r.body.error){res.innerHTML='<div class="panel"><span class="over">'+esc(r.body.error)+'</span></div>';return;}
+      render(r.body);
+    }).catch(function(){st.textContent='';res.innerHTML='<div class="panel over">Could not reach the server.</div>';});
+  }
+  function lines(arr,cls){return arr&&arr.length?'<ul class="'+cls+'">'+arr.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>':'';}
+  function render(d){
+    var p=d.preview, h='';
+    if(d.executed){res.innerHTML='<div class="panel confirm"><h2>'+esc(p.label)+'</h2><p>'+esc(d.message)+'</p><a class="btn ghost" href="'+esc(d.url)+'">Open record</a></div>';return;}
+    h+='<div class="panel confirm"><h2>'+esc(p.label)+'</h2>';
+    h+=lines(p.errors,'over')+lines(p.summary,'')+lines(p.warnings,'muted');
+    if(p.fields&&p.fields.length){h+='<div class="fields" style="max-width:520px">';
+      p.fields.forEach(function(f){h+='<div class="field"><label>'+esc(f.label)+'</label><input data-key="'+esc(f.key)+'" value="'+esc(f.value)+'"></div>';});
+      h+='</div>';}
+    h+='<p class="actions">';
+    if(p.action!=='unknown'){h+='<button class="btn" id="confirm">'+(p.errors.length?'Check again':'Confirm')+'</button>';}
+    h+='<button class="btn ghost" id="cancel">Cancel</button></p></div>';
+    res.innerHTML=h;
+    var cancel=document.getElementById('cancel'); if(cancel)cancel.onclick=function(){res.innerHTML='';box.value='';};
+    var c=document.getElementById('confirm'); if(c)c.onclick=function(){
+      var params={};res.querySelectorAll('input[data-key]').forEach(function(i){params[i.dataset.key]=i.value;});
+      c.disabled=true;
+      post('{% url "crm:voice_confirm" %}',{id:d.id,params:params}).then(function(r){
+        if(r.body.ok){res.innerHTML='<div class="panel confirm"><h2>Done</h2><p>'+esc(r.body.message)+'</p><a class="btn ghost" href="'+esc(r.body.url)+'">Open record</a></div>';box.value='';return;}
+        if(r.body.preview){d.preview=r.body.preview;render(d);return;}
+        res.innerHTML='<div class="panel"><span class="over">'+esc(r.body.error||'Something went wrong.')+'</span></div>';
+      });
+    };
+  }
+})();
+</script>
+{% endblock %}

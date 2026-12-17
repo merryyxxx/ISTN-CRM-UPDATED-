@@ -1,0 +1,33 @@
+{% extends "crm/base.html" %}{% load crm_tags %}
+{% block title %}Finance{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Finance</h1><p>{{ start|date:"j M Y" }} to {{ end|date:"j M Y" }}</p></div>
+<div class="actions">{% if can_edit %}<a class="btn" href="{% url 'crm:expense_new' %}">Record expense</a>{% endif %}
+<a class="btn ghost" href="{% url 'crm:export_payments' %}?from={{ start|date:'Y-m-d' }}&to={{ end|date:'Y-m-d' }}">Payments CSV</a>
+<a class="btn ghost" href="{% url 'crm:export_expenses' %}?from={{ start|date:'Y-m-d' }}&to={{ end|date:'Y-m-d' }}">Expenses CSV</a></div></div>
+<form class="filters" method="get">
+  <label>From <input type="date" name="from" value="{{ start|date:'Y-m-d' }}"></label>
+  <label>To <input type="date" name="to" value="{{ end|date:'Y-m-d' }}"></label><button class="btn ghost">Show</button>
+  <span class="muted">Quick:</span>
+  <a href="?from={{ month_start|date:'Y-m-d' }}&to={{ today|date:'Y-m-d' }}">This month</a>
+  <a href="?from={{ fy_start|date:'Y-m-d' }}&to={{ today|date:'Y-m-d' }}" title="Fiscal year starts around Shrawan 1 (mid-July). Adjust the dates if needed.">This fiscal year</a>
+</form>
+<div class="grid g3">
+  <div class="panel stat ok"><div class="n">{{ income|money }}</div><div class="l">Fees collected</div></div>
+  <div class="panel stat"><div class="n">{{ spent|money }}</div><div class="l">Expenses</div></div>
+  <div class="panel stat {% if net >= 0 %}ok{% else %}bad{% endif %}"><div class="n">{{ net|money }}</div><div class="l">Net</div></div>
+</div>
+<div class="grid g3">
+  <div class="panel"><h3>Income by course</h3>{% for r in by_course %}<div style="display:flex;justify-content:space-between"><span>{{ r.name }}</span><span>{{ r.t|money }}</span></div>{% empty %}<span class="muted">No income in this period.</span>{% endfor %}</div>
+  <div class="panel"><h3>Income by method</h3>{% for r in by_method %}<div style="display:flex;justify-content:space-between"><span>{{ r.label }}</span><span>{{ r.total|money }}</span></div>{% empty %}<span class="muted">—</span>{% endfor %}</div>
+  <div class="panel"><h3>Expenses by category</h3>{% for r in by_cat %}<div style="display:flex;justify-content:space-between"><span>{{ r.label }}</span><span>{{ r.total|money }}</span></div>{% empty %}<span class="muted">No expenses in this period.</span>{% endfor %}</div>
+</div>
+<div class="grid g2">
+<div class="panel"><h2>Last 12 months</h2><div class="tablewrap"><table><tr><th>Month</th><th class="num">Income</th><th class="num">Expenses</th><th class="num">Net</th></tr>
+{% for m in months %}<tr><td>{{ m.month|date:"M Y" }}</td><td class="num">{{ m.income|money }}</td><td class="num">{{ m.expense|money }}</td><td class="num {% if m.net < 0 %}over{% endif %}">{{ m.net|money }}</td></tr>{% endfor %}</table></div></div>
+<div class="panel"><h2>Expenses in this period</h2>{% if page %}<div class="tablewrap"><table><tr><th>Date</th><th>Category</th><th>Description</th><th class="num">Amount</th><th></th></tr>
+{% for x in page %}<tr><td>{{ x.date|date:"j M" }}</td><td>{{ x.get_category_display }}</td><td>{{ x.description }}</td><td class="num">{{ x.amount|money }}</td>
+<td>{% if can_edit %}<a href="{% url 'crm:expense_edit' x.pk %}">Edit</a>{% endif %}</td></tr>{% endfor %}</table></div>{% include "crm/_pager.html" %}
+{% else %}<div class="empty">No expenses recorded.</div>{% endif %}</div>
+</div>
+{% endblock %}

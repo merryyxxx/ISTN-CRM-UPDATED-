@@ -1,0 +1,11 @@
+{% extends "accounts/auth_base.html" %}
+{% block title %}Set up two-factor{% endblock %}
+{% block content %}
+<h1>Turn on two-factor sign-in</h1>
+<p>Scan this code with Google Authenticator, Microsoft Authenticator or Authy. Then type the 6-digit code it shows.</p>
+<div class="qr" style="text-align:center">{{ qr_svg|safe }}</div>
+<p class="muted">Can’t scan? Enter this key manually: <code>{{ secret }}</code></p>
+<form method="post" novalidate>{% csrf_token %}<div class="fields"><div class="field">{{ form.code }}{{ form.code.errors }}</div></div>
+<p><button class="btn" style="width:100%">Turn on</button></p></form>
+<form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button class="linklike" style="color:var(--brand)">Sign out</button></form>
+{% endblock %}

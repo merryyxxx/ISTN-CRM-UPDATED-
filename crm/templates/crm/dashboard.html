@@ -1,0 +1,62 @@
+{% extends "crm/base.html" %}{% load crm_tags %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Dashboard</h1><p>{{ today|date:"l, j F Y" }}</p></div>
+<div class="actions">
+  {% can 'leads.edit' as c1 %}{% if c1 %}<a class="btn" href="{% url 'crm:lead_new' %}">New lead</a>{% endif %}
+  {% can 'students.edit' as c2 %}{% if c2 %}<a class="btn ghost" href="{% url 'crm:student_new' %}">New student</a>{% endif %}
+</div></div>
+
+{% if needs_courses %}<div class="note">No courses yet. Run <code>python manage.py seed_courses</code>, then set each course fee in the admin (Users &amp; courses).</div>{% endif %}
+
+<div class="grid g3">
+  {% if pending_total is not None %}
+  <div class="panel stat"><div class="n">{{ pending_total|money }}</div><div class="l">Pending fees in total</div></div>
+  <div class="panel stat bad"><div class="n">{{ overdue_total|money }}</div><div class="l">Overdue now ({{ overdue_count }} student{{ overdue_count|pluralize }})</div></div>
+  <div class="panel stat ok"><div class="n">{{ collected_month|money }}</div><div class="l">Collected this month</div></div>
+  {% endif %}
+  {% if expenses_month is not None %}
+  <div class="panel stat"><div class="n">{{ expenses_month|money }}</div><div class="l">Spent this month</div></div>
+  <div class="panel stat {% if net_month >= 0 %}ok{% else %}bad{% endif %}"><div class="n">{{ net_month|money }}</div><div class="l">Net this month</div></div>
+  {% endif %}
+  {% if active_students is not None %}<div class="panel stat"><div class="n">{{ active_students }}</div><div class="l">Active students</div></div>{% endif %}
+  {% if new_leads_week is not None %}<div class="panel stat"><div class="n">{{ new_leads_week }}</div><div class="l">New leads in the last 7 days</div></div>{% endif %}
+</div>
+
+<div class="grid g2">
+  {% if overdue_rows is not None %}
+  <div class="panel"><h2>Overdue fees</h2>
+    {% if overdue_rows %}<div class="tablewrap"><table>
+      <tr><th>Student</th><th>Course</th><th class="num">Overdue</th><th>Since</th></tr>
+      {% for e in overdue_rows %}<tr>
+        <td><a href="{% url 'crm:enrollment_detail' e.pk %}">{{ e.student.full_name }}</a></td><td>{{ e.course.name }}</td>
+        <td class="num over">{{ e.due.due_now|money }}</td><td>{{ e.due.due_date|date:"j M" }}</td></tr>{% endfor %}
+    </table></div><p><a href="{% url 'crm:pending_fees' %}?overdue=1">See all overdue fees</a></p>
+    {% else %}<div class="empty">Nobody is overdue. 🎉</div>{% endif %}
+  </div>{% endif %}
+  {% if followups_count is not None %}
+  <div class="panel"><h2>Leads to follow up today{% if followups_count %} ({{ followups_count }}){% endif %}</h2>
+    {% if followups %}<div class="tablewrap"><table>
+      <tr><th>Lead</th><th>Course</th><th>Due</th></tr>
+      {% for l in followups %}<tr><td><a href="{% url 'crm:lead_detail' l.pk %}">{{ l.name }}</a></td>
+        <td>{{ l.course_interest|default:"—" }}</td><td>{{ l.next_followup|date:"j M" }}</td></tr>{% endfor %}
+    </table></div>{% else %}<div class="empty">No follow-ups due.</div>{% endif %}
+  </div>{% endif %}
+</div>
+
+<div class="grid g2">
+  {% if lead_counts %}
+  <div class="panel"><h2>Lead pipeline</h2>
+    <table>
+      {% for key, n in lead_counts.items %}<tr><td><span class="badge s-{{ key|lower }}">{{ key|title }}</span></td><td class="num">{{ n }}</td></tr>{% endfor %}
+    </table></div>{% endif %}
+  {% if by_source %}
+  <div class="panel"><h2>Where this month’s leads came from</h2>
+    <table><tr><th>Source</th><th class="num">Leads</th><th class="num">Enrolled</th></tr>
+    {% for r in by_source %}<tr><td>{{ r.label }}</td><td class="num">{{ r.n }}</td><td class="num">{{ r.won }}</td></tr>{% endfor %}</table></div>{% endif %}
+  {% if recent_payments %}
+  <div class="panel"><h2>Latest payments</h2>
+    <table>{% for p in recent_payments %}<tr><td><a href="{% url 'crm:receipt' p.pk %}">{{ p.receipt_no }}</a></td>
+      <td>{{ p.enrollment.student.full_name }}</td><td class="num">{{ p.amount|money }}</td></tr>{% endfor %}</table></div>{% endif %}
+</div>
+{% endblock %}

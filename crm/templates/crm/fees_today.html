@@ -1,0 +1,12 @@
+{% extends "crm/base.html" %}{% load crm_tags bs_tags %}
+{% block title %}Remind today{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Fees to remind today</h1><p>{{ today|date:"j M Y" }} ({{ today|bs }} BS). {{ left }} still to message.</p></div></div>
+{% if senders|length > 1 %}<form class="filters" method="get"><label>Send from <select name="n" onchange="this.form.submit()">{% for x in senders %}<option value="{{ x.pk }}" {% if x.pk == current %}selected{% endif %}>{{ x.label }} ({{ x.phone_display }})</option>{% endfor %}</select></label></form>{% endif %}
+<div class="panel tablewrap">{% if rows %}<table><tr><th>Student</th><th>Course</th><th>Due</th><th class="num">Amount</th><th></th></tr>
+{% for e in rows %}<tr><td><a href="{% url 'crm:enrollment_detail' e.pk %}">{{ e.student.full_name }}</a></td><td>{{ e.course.name }}</td>
+<td>{{ e.due.due_date|date:"j M" }} ({{ e.due.due_date|bs }}){% if e.due.days_overdue > 0 %} <span class="over">{{ e.due.days_overdue }} days late</span>{% endif %}</td>
+<td class="num">{{ e.amount_now|money }}</td>
+<td>{% if e.student.whatsapp_opt_out %}<span class="muted">Opted out</span>{% else %}<a class="btn ghost sm" target="_blank" href="{% url 'crm:wa_open' 'enrollment' e.pk %}{% if current %}?n={{ current }}{% endif %}" onclick="this.textContent='Opened'">{% if e.done %}Send again{% else %}WhatsApp{% endif %}</a>{% endif %}</td></tr>{% endfor %}
+</table>{% else %}<div class="empty">Nothing is due today or in the next 3 days.</div>{% endif %}</div>
+{% endblock %}

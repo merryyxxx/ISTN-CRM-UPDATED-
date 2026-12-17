@@ -1,0 +1,10 @@
+{% extends "accounts/auth_base.html" %}
+{% block content %}
+<h1>Sign in</h1><p class="muted">Staff only. Access is logged.</p>
+<form method="post" novalidate>{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+{{ form.non_field_errors }}
+<div class="fields">
+<div class="field"><label for="{{ form.username.id_for_label }}">Username</label><input type="text" name="username" id="id_username" autocomplete="username" autofocus required>{{ form.username.errors }}</div>
+<div class="field"><label for="id_password">Password</label><input type="password" name="password" id="id_password" autocomplete="current-password" required>{{ form.password.errors }}</div>
+</div><p><button class="btn" style="width:100%">Sign in</button></p></form>
+{% endblock %}

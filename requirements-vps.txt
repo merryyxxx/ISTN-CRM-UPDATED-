@@ -1,0 +1,4 @@
+# For a VPS with gunicorn and PostgreSQL (not needed on cPanel shared hosting with SQLite)
+-r requirements.txt
+gunicorn>=22.0
+psycopg2-binary>=2.9

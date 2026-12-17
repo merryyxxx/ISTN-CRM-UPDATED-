@@ -1,0 +1,9 @@
+{% load static %}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>{% block title %}Sign in{% endblock %} · {{ INSTITUTE_SHORT }} CRM</title>
+<link rel="stylesheet" href="{% static 'crm/app.css' %}"></head>
+<body><div class="authwrap"><div class="authcard">
+<div class="brand"><span class="dot">IS</span> {{ INSTITUTE_NAME }}</div>
+{% if messages %}<ul class="msgs" role="status">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+{% block content %}{% endblock %}
+</div></div></body></html>

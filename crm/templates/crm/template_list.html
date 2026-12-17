@@ -1,0 +1,13 @@
+{% extends "crm/base.html" %}
+{% block title %}Message templates{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Message templates</h1><p>Reusable WhatsApp wording. Placeholders are filled per person: <code>{name}</code> <code>{course}</code> <code>{institute}</code> <code>{amount}</code> <code>{due_date}</code> <code>{balance}</code> <code>{sender}</code></p></div>
+<a class="btn" href="{% url 'crm:template_new' %}">New template</a></div>
+<div class="panel tablewrap"><table><tr><th>Name</th><th>Use</th><th>Message</th><th>API template</th><th></th></tr>
+{% for t in items %}<tr {% if not t.is_active %}style="opacity:.5"{% endif %}><td>{{ t.name }}</td><td>{{ t.get_kind_display }}</td>
+<td style="white-space:pre-wrap;max-width:460px">{{ t.body|truncatechars:200 }}</td><td>{{ t.api_template|default:"—" }}</td>
+<td><a href="{% url 'crm:template_edit' t.pk %}">Edit</a></td></tr>{% empty %}<tr><td colspan="5" class="empty">No templates yet.</td></tr>{% endfor %}</table></div>
+<div class="panel"><h2>About sending</h2>
+<p><strong>Click-to-chat (default).</strong> Works with every template. The chat opens in WhatsApp with the message typed in and you press Send. Free, instant, no approval.</p>
+<p><strong>WhatsApp API (automatic).</strong> To send automatically in bulk, WhatsApp requires a template approved in Meta’s WhatsApp Manager. Create it there with variables {% templatetag openvariable %}1{% templatetag closevariable %}, {% templatetag openvariable %}2{% templatetag closevariable %}…, then enter its exact name and the placeholders in the same order (for example <code>name,course</code>) on the template here. Marketing messages need approval and the person must have agreed to receive them.</p></div>
+{% endblock %}

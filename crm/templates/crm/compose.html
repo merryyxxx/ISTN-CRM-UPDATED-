@@ -1,0 +1,96 @@
+{% extends "crm/base.html" %}{% load crm_tags %}
+{% block title %}Send WhatsApp messages{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Send WhatsApp messages</h1><p>Pick who, write once, and every message is personalised with the person’s name and course.</p></div>
+<a class="btn ghost" href="{% url 'crm:template_list' %}">Message templates</a></div>
+
+<div class="audtabs">{% for key, label, perm in audiences %}<a class="btn {% if audience != key %}ghost{% endif %}" href="?audience={{ key }}">{{ label }}</a>{% endfor %}</div>
+
+<form class="filters panel" method="get" style="padding:.8rem 1rem">
+  <input type="hidden" name="audience" value="{{ audience }}">
+  {% if audience == 'leads' %}
+    <label>Sheet <select name="sheet"><option value="all">All sheets</option>{% for s in sheets %}<option value="{{ s.pk }}" {% if p.sheet == s.pk|stringformat:'s' %}selected{% endif %}>{{ s.name }}</option>{% endfor %}<option value="unsorted" {% if p.sheet == 'unsorted' %}selected{% endif %}>Unsorted</option></select></label>
+    <label>Status <select name="status"><option value="">Open leads (not enrolled / lost)</option>{% for v, l in statuses %}<option value="{{ v }}" {% if p.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+    {% if p.ids %}<span class="muted">Showing only the rows you selected. <a href="?audience=leads">Clear</a></span><input type="hidden" name="ids" value="{{ p.ids }}">{% endif %}
+  {% elif audience == 'students' %}
+    <label>Course <select name="course"><option value="">Any course</option>{% for c in courses %}<option value="{{ c.pk }}" {% if p.course == c.pk|stringformat:'s' %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+    <label>Status <select name="status">{% for v, l in student_statuses %}<option value="{{ v }}" {% if p.status == v or not p.status and v == 'ACTIVE' %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+  {% else %}
+    <label>Course <select name="course"><option value="">Any course</option>{% for c in courses %}<option value="{{ c.pk }}" {% if p.course == c.pk|stringformat:'s' %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+    <label><input type="checkbox" name="overdue" value="1" {% if p.overdue == '1' %}checked{% endif %}> Overdue only</label>
+  {% endif %}
+  <button class="btn ghost sm">Show people</button>
+</form>
+
+<form method="post" action="{% url 'crm:message_send' %}" id="sendform">{% csrf_token %}
+<div class="two">
+  <div class="panel">
+    <h2>1. Message</h2>
+    <label for="tplpick" class="muted">Start from a template</label>
+    <select id="tplpick" style="width:100%"><option value="">— write my own —</option>
+      {% for t in templates %}<option value="{{ t.pk }}" data-body="{{ t.body }}" data-api="{{ t.api_template }}">{{ t.name }}{% if t.api_template %} (API){% endif %}</option>{% endfor %}</select>
+    <textarea name="body" id="body" rows="7" style="width:100%;margin-top:.5rem" required>{{ default_body }}</textarea>
+    <div class="chips" aria-label="Insert a placeholder">
+      <button type="button" class="chip" data-ins="{name}">{name}</button><button type="button" class="chip" data-ins="{course}">{course}</button>
+      <button type="button" class="chip" data-ins="{institute}">{institute}</button>
+      {% if audience == 'fees' %}<button type="button" class="chip" data-ins="{amount}">{amount}</button><button type="button" class="chip" data-ins="{due_date}">{due_date}</button><button type="button" class="chip" data-ins="{balance}">{balance}</button>{% endif %}
+      <button type="button" class="chip" data-ins="{sender}">{sender}</button></div>
+    <h2 style="margin-top:1rem">2. How to send</h2>
+    {% if senders %}<label for="sender" class="muted">Send from</label>
+    <select name="sender" id="sender" style="width:100%;margin-bottom:.2rem">{% for x in senders %}<option value="{{ x.pk }}" {% if x.pk == current_sender.pk %}selected{% endif %}>{{ x.label }} · {{ x.phone_display }}</option>{% endfor %}</select>
+    <p class="muted" style="margin-top:0">Be logged in to this number in WhatsApp on this device before you send.</p>{% endif %}
+    <label style="display:block;margin:.3rem 0"><input type="radio" name="mode" value="queue" checked> <strong>Open chats one by one</strong>
+      <span class="muted">(recommended). Each opens in WhatsApp with the message typed in; you press Send. Works for anyone, no approval, no ban risk.</span></label>
+    <label style="display:block;margin:.3rem 0"><input type="radio" name="mode" value="api" id="modeapi"> <strong>Send automatically (WhatsApp API)</strong>
+      <span class="muted">Only with a template approved by Meta. {% if not api_ready %}WhatsApp API is not connected yet, so this will be simulated.{% endif %}</span></label>
+    <div id="apibox" hidden style="margin-left:1.4rem">
+      <select name="api_template" id="apitpl" style="width:100%"><option value="">choose approved template…</option>
+        {% for t in templates %}{% if t.api_template %}<option value="{{ t.pk }}">{{ t.name }} → {{ t.api_template }}</option>{% endif %}{% endfor %}</select>
+      <p class="muted">The wording sent is the template’s own text. Add the approved template’s name to a template under Message templates.</p></div>
+    <input type="hidden" name="label" value="">
+    <p style="margin-top:1rem"><button class="btn" type="submit" id="sendbtn">Continue with <span id="selcount2">{{ ok_count }}</span> people</button></p>
+    <p class="muted">Up to {{ max }} people at a time. People who opted out or have no valid number are left out automatically.</p>
+  </div>
+
+  <div class="panel">
+    <h2>3. Recipients <span class="muted" style="font-weight:400">({{ recipients|length }} found, <span id="selcount">{{ ok_count }}</span> selected)</span></h2>
+    {% if recipients %}
+    <div class="actions" style="margin-bottom:.5rem"><button type="button" class="btn ghost sm" id="all">Select all</button><button type="button" class="btn ghost sm" id="none">Select none</button></div>
+    <div class="recips tablewrap"><table>
+      <tr><th></th><th>Person</th><th>Message preview</th></tr>
+      {% for r in recipients %}<tr>
+        <td><input type="checkbox" name="recipients" value="{{ r.key }}" {% if r.ok %}checked{% else %}disabled{% endif %} aria-label="Include {{ r.name }}"></td>
+        <td>{{ r.name }}<div class="muted">{{ r.phone|phone_local }}{% if r.extra %} · {{ r.extra }}{% endif %}</div>{% if not r.ok %}<div class="over">{{ r.reason }}</div>{% endif %}</td>
+        <td class="pv" data-key="{{ r.key }}"></td></tr>{% endfor %}
+    </table></div>
+    {% else %}<div class="empty">Nobody matches. Change the filters above.</div>{% endif %}
+  </div>
+</div>
+</form>
+{{ rv|json_script:"rv" }}
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  var rv=JSON.parse(document.getElementById('rv').textContent), body=document.getElementById('body');
+  function render(t,v){return t.replace(/\{(\w+)\}/g,function(m,k){return (k in v)?v[k]:m;});}
+  function previews(){document.querySelectorAll('td.pv').forEach(function(td){td.textContent=render(body.value,rv[td.dataset.key]||{});});}
+  function count(){var n=document.querySelectorAll('input[name=recipients]:checked').length;
+    document.getElementById('selcount').textContent=n;document.getElementById('selcount2').textContent=n;document.getElementById('sendbtn').disabled=n===0;}
+  body.addEventListener('input',previews);
+  document.querySelectorAll('.chip').forEach(function(c){c.addEventListener('click',function(){
+    var s=body.selectionStart,e=body.selectionEnd;body.value=body.value.slice(0,s)+c.dataset.ins+body.value.slice(e);
+    body.focus();body.selectionStart=body.selectionEnd=s+c.dataset.ins.length;previews();});});
+  var tp=document.getElementById('tplpick');
+  tp.addEventListener('change',function(){var o=tp.selectedOptions[0];if(o&&o.dataset.body!==undefined&&o.value){body.value=o.dataset.body;previews();
+    var at=document.getElementById('apitpl'),m=document.getElementById('modeapi'); if(o.dataset.api){at.value=o.value;}}});
+  function modeChange(){document.getElementById('apibox').hidden=!document.getElementById('modeapi').checked;}
+  document.querySelectorAll('input[name=mode]').forEach(function(r){r.addEventListener('change',modeChange);});
+  document.querySelectorAll('input[name=recipients]').forEach(function(c){c.addEventListener('change',count);});
+  var all=document.getElementById('all'),none=document.getElementById('none');
+  if(all)all.addEventListener('click',function(){document.querySelectorAll('input[name=recipients]:not(:disabled)').forEach(function(c){c.checked=true;});count();});
+  if(none)none.addEventListener('click',function(){document.querySelectorAll('input[name=recipients]').forEach(function(c){c.checked=false;});count();});
+  previews();count();modeChange();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends "crm/base.html" %}{% load crm_tags %}
+{% block title %}Send messages{% endblock %}
+{% block content %}
+<div class="head"><div><h1>{% if queue %}Open chats one by one{% else %}Message results{% endif %}</h1>
+<p>{{ logs|length }} message{{ logs|length|pluralize }} · {% for k, n in counts.items %}{{ n }} {{ k|lower }}{% if not forloop.last %}, {% endif %}{% endfor %}</p></div>
+<a class="btn ghost" href="{% url 'crm:message_compose' %}">New message</a></div>
+{% if queue and sender %}<div class="note" style="border-color:var(--brand)"><strong>Send these from {{ sender.label }} ({{ sender.phone_display }}).</strong> Make sure WhatsApp on this device is logged in to that number before you start.</div>{% endif %}
+{% if queue %}<div class="note"><strong>How this works:</strong> click <em>Open WhatsApp</em> on a row. WhatsApp opens with the message already typed, so press Send there, come back, and click the next row. Rows you finish turn grey. <span id="prog">{{ done }} of {{ logs|length }} done.</span></div>{% endif %}
+<div class="panel tablewrap"><table id="qtable">
+  <tr><th>#</th><th>Person</th><th>Message</th><th>Status</th><th></th></tr>
+  {% for l in logs %}<tr data-status="{{ l.status }}" {% if l.status != 'QUEUED' %}class="done"{% endif %}>
+    <td>{{ forloop.counter }}</td>
+    <td>{% if l.lead %}<a href="{% url 'crm:lead_detail' l.lead_id %}">{{ l.lead }}</a>{% elif l.student %}<a href="{% url 'crm:student_detail' l.student_id %}">{{ l.student }}</a>{% endif %}<div class="muted">{{ l.to_phone_masked }}</div></td>
+    <td style="max-width:420px;white-space:pre-wrap">{{ l.body_preview|truncatechars:240 }}</td>
+    <td><span class="badge s-{{ l.status|lower }}">{{ l.get_status_display }}</span>{% if l.error %}<div class="over">{{ l.error }}</div>{% endif %}</td>
+    <td style="white-space:nowrap">{% if queue and l.status == 'QUEUED' or queue and l.status == 'OPENED' %}
+      <a class="btn sm open" href="{% url 'crm:wa_log_open' l.pk %}" target="_blank" rel="noopener">{% if l.status == 'OPENED' %}Open again{% else %}Open WhatsApp{% endif %}</a>
+      {% if l.status == 'QUEUED' %}<form method="post" action="{% url 'crm:wa_log_skip' l.pk %}" style="display:inline">{% csrf_token %}<button class="btn ghost sm">Skip</button></form>{% endif %}{% endif %}</td></tr>{% endfor %}
+</table></div>
+{% endblock %}
+{% block scripts %}{% if queue %}<script>
+(function(){
+  var rows=Array.prototype.slice.call(document.querySelectorAll('#qtable tr[data-status]'));
+  function next(){var r=rows.find(function(x){return x.dataset.status==='QUEUED';});rows.forEach(function(x){x.classList.remove('cur');});if(r){r.classList.add('cur');}return r;}
+  function progress(){var d=rows.filter(function(x){return x.dataset.status!=='QUEUED';}).length;document.getElementById('prog').textContent=d+' of '+rows.length+' done.';}
+  rows.forEach(function(r){var a=r.querySelector('a.open');if(!a)return;a.addEventListener('click',function(){
+    r.dataset.status='OPENED';r.classList.add('done');r.querySelector('.badge').textContent='Opened in WhatsApp';
+    progress();var n=next();if(n){n.scrollIntoView({block:'center',behavior:'smooth'});}});});
+  var first=next();if(first)first.scrollIntoView({block:'center'});
+})();
+</script>{% endif %}{% endblock %}

@@ -1,0 +1,5 @@
+# crontab -e   (as the 'istn' user). Set the server clock first: sudo timedatectl set-timezone Asia/Kathmandu
+# Daily WhatsApp fee reminders at 10:00
+0 10 * * * cd /srv/istn_crm && set -a && . ./.env && set +a && venv/bin/python manage.py send_fee_reminders >> /var/log/istn_reminders.log 2>&1
+# Encrypted database backup at 02:00, keeps the newest 30
+0 2 * * * cd /srv/istn_crm && set -a && . ./.env && set +a && venv/bin/python manage.py backup_db --keep 30 >> /var/log/istn_backup.log 2>&1

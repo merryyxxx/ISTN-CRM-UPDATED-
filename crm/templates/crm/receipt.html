@@ -1,0 +1,21 @@
+{% extends "crm/base.html" %}{% load crm_tags bs_tags %}
+{% block title %}Receipt {{ p.receipt_no }}{% endblock %}
+{% block content %}
+<div class="actions noprint" style="margin-bottom:1rem"><button class="btn" onclick="window.print()">Print or save as PDF</button>
+<a class="btn ghost" href="{% url 'crm:enrollment_detail' e.pk %}">Back</a></div>
+<div class="receipt">
+  <header><div><h2 style="margin:0">{{ INSTITUTE_NAME }}</h2><div class="muted">{{ INSTITUTE_ADDRESS }}{% if INSTITUTE_PHONE %} · {{ INSTITUTE_PHONE }}{% endif %}<br>PAN: {{ INSTITUTE_PAN }}{% if INSTITUTE_WEBSITE %} · {{ INSTITUTE_WEBSITE }}{% endif %}</div></div>
+  <div style="text-align:right"><strong>Fee receipt</strong><br>No. {{ p.receipt_no }}<br>{{ p.date|date:"j F Y" }}<br>{{ p.date|bs }} BS</div></header>
+  {% if p.is_void %}<p><span class="void">VOID</span> {{ p.void_reason }}</p>{% endif %}
+  <dl class="kv">
+    <dt>Received from</dt><dd>{{ e.student.full_name }}</dd>
+    <dt>Course</dt><dd>{{ e.course.name }}{% if e.batch %} · {{ e.batch.name }}{% endif %}</dd>
+    <dt>Amount</dt><dd><strong style="font-size:1.25rem">{{ p.amount|money }}</strong></dd>
+    <dt>Payment method</dt><dd>{{ p.get_method_display }}{% if p.reference %} · Ref: {{ p.reference }}{% endif %}</dd>
+    <dt>Net course fee</dt><dd>{{ e.net_fee|money }}</dd>
+    <dt>Balance after this receipt</dt><dd>{{ balance|money }}</dd>
+    {% if p.note %}<dt>Note</dt><dd>{{ p.note }}</dd>{% endif %}
+  </dl>
+  <p class="muted" style="margin-top:2rem">Received by {{ p.received_by|default:"—" }}. Thank you.</p>
+</div>
+{% endblock %}

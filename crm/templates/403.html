@@ -1,0 +1,3 @@
+{% extends "crm/base.html" %}
+{% block title %}Not allowed{% endblock %}
+{% block content %}<div class="panel"><h1>You do not have access to this page</h1><p>Your role does not include this area. Ask the owner if you need access.</p><a class="btn" href="{% url 'crm:dashboard' %}">Back to dashboard</a></div>{% endblock %}

@@ -1,0 +1,5 @@
+{% if ok %}<form method="get" action="{% url 'crm:wa_open' kind pk %}" target="_blank" class="actions" style="gap:.3rem">
+  <select name="t" aria-label="Message template">{% for t in templates %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}</select>
+  {% if senders|length > 1 %}<select name="n" aria-label="Send from number">{% for x in senders %}<option value="{{ x.pk }}" {% if x.pk == current %}selected{% endif %}>From {{ x.label }} · {{ x.phone_display }}</option>{% endfor %}</select>{% endif %}
+  <button class="btn ghost" type="submit" title="Opens this person's chat in WhatsApp with the message typed in">WhatsApp</button>
+</form>{% endif %}

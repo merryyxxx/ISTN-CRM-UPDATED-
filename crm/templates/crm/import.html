@@ -1,0 +1,18 @@
+{% extends "crm/base.html" %}
+{% block title %}Import spreadsheet{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Import your spreadsheet</h1><p>Brings in your monthly enrolments, fees paid and expenses. You see a full preview first, and you can undo the import afterwards.</p></div></div>
+<div class="panel">
+<form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}{{ form.non_field_errors }}
+<div class="fields">{% for f in form %}<div class="field">
+  {% if f.field.widget.input_type == 'checkbox' %}<label>{{ f }} {{ f.label }}</label>{% else %}<label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% endif %}
+  {% if f.help_text %}<div class="help">{{ f.help_text }}</div>{% endif %}{{ f.errors }}</div>{% endfor %}</div>
+<p><button class="btn">Read file and show preview</button></p></form></div>
+<div class="panel"><h2>What the importer understands</h2><ul>
+<li>Blocks titled like “JUNE 2026 ENROLLMENT” (the month sets the date of its students, payments and expenses).</li>
+<li>Name, contact number, course, remarks (class timing), total fee, paid, left, and the expenditure / remarks columns, including expenses on rows that have no student.</li>
+<li>Messy phone numbers, misspelt course names and rows with no name are cleaned and listed as warnings for you to review.</li>
+<li>Each student’s paid amount becomes one payment with receipt numbers like <code>IMP-2026-0001</code> so they never clash with real receipts.</li></ul></div>
+{% if runs %}<div class="panel"><h2>Earlier imports</h2><table><tr><th>When</th><th>File</th><th>Status</th><th></th></tr>
+{% for r in runs %}<tr><td>{{ r.created_at|date:"j M Y, H:i" }}</td><td>{{ r.filename }}</td><td>{{ r.get_status_display }}</td><td><a href="{% url 'crm:import_preview' r.pk %}">Open</a></td></tr>{% endfor %}</table></div>{% endif %}
+{% endblock %}

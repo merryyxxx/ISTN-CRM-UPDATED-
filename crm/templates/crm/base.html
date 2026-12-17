@@ -1,0 +1,47 @@
+{% load static crm_tags %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>{% block title %}{{ INSTITUTE_SHORT }} CRM{% endblock %}</title>
+<link rel="stylesheet" href="{% static 'crm/app.css' %}">
+</head>
+<body>
+{% can 'leads.view' as c_leads %}{% can 'students.view' as c_students %}{% can 'fees.view' as c_fees %}
+{% can 'finance.view' as c_fin %}{% can 'voice' as c_voice %}{% can 'audit.view' as c_audit %}
+<div class="shell">
+<aside class="side">
+  <div class="brand"><span class="dot">IS</span> {{ INSTITUTE_SHORT }} CRM</div>
+  <nav aria-label="Main">
+    <a href="{% url 'crm:dashboard' %}" {% if request.resolver_match.url_name == 'dashboard' %}class="on"{% endif %}>Dashboard</a>
+    {% if c_voice %}<a href="{% url 'crm:voice' %}" {% if request.resolver_match.url_name == 'voice' %}class="on"{% endif %}>Voice command</a>{% endif %}
+    {% if c_leads %}<div class="grp">Admissions</div><a href="{% url 'crm:sheet_index' %}" {% if 'lead' in request.resolver_match.url_name or 'sheet' in request.resolver_match.url_name %}class="on"{% endif %}>Leads</a>{% endif %}
+    {% if c_students %}<a href="{% url 'crm:student_list' %}" {% if 'student' in request.resolver_match.url_name or 'enrol' in request.resolver_match.url_name %}class="on"{% endif %}>Students</a><a href="{% url 'crm:attendance' %}" {% if request.resolver_match.url_name == 'attendance' %}class="on"{% endif %}>Attendance</a><a href="{% url 'crm:certificate_list' %}" {% if request.resolver_match.url_name == 'certificate_list' %}class="on"{% endif %}>Certificates</a>{% endif %}
+    {% if c_leads %}<a href="{% url 'crm:conversion' %}" {% if request.resolver_match.url_name == 'conversion' %}class="on"{% endif %}>Conversion report</a>{% endif %}
+    {% if c_fees %}<div class="grp">Money</div>
+    <a href="{% url 'crm:pending_fees' %}" {% if request.resolver_match.url_name == 'pending_fees' %}class="on"{% endif %}>Pending fees</a>
+    {% can 'reminders' as c_rem %}{% if c_rem %}<a href="{% url 'crm:fees_today' %}" {% if request.resolver_match.url_name == 'fees_today' %}class="on"{% endif %}>Remind today</a>{% endif %}
+{% endif %}
+    {% can 'messages' as c_msg %}{% if c_msg %}<div class="grp">WhatsApp</div>
+    <a href="{% url 'crm:message_compose' %}" {% if request.resolver_match.url_name == 'message_compose' or request.resolver_match.url_name == 'message_campaign' %}class="on"{% endif %}>Send messages</a>
+    {% if c_fees %}<a href="{% url 'crm:message_list' %}" {% if request.resolver_match.url_name == 'message_list' %}class="on"{% endif %}>Message history</a>{% endif %}
+    <a href="{% url 'crm:template_list' %}" {% if 'template' in request.resolver_match.url_name %}class="on"{% endif %}>Templates</a>{% endif %}
+    {% can 'senders.edit' as c_snd %}{% if c_snd %}<a href="{% url 'crm:sender_list' %}" {% if 'sender' in request.resolver_match.url_name %}class="on"{% endif %}>WhatsApp numbers</a>{% endif %}
+    {% if c_fin %}<a href="{% url 'crm:finance' %}" {% if 'finance' in request.resolver_match.url_name or 'expense' in request.resolver_match.url_name %}class="on"{% endif %}>Finance</a>{% endif %}
+    {% if c_audit %}<div class="grp">Admin</div><a href="{% url 'crm:import_index' %}" {% if 'import' in request.resolver_match.url_name %}class="on"{% endif %}>Import spreadsheet</a><a href="{% url 'crm:audit_list' %}" {% if request.resolver_match.url_name == 'audit_list' %}class="on"{% endif %}>Audit log</a>
+    {% if request.user.is_superuser %}<a href="/{{ ADMIN_PATH }}">Users &amp; courses</a>{% endif %}{% endif %}
+  </nav>
+  <div class="me">
+    {{ request.user.get_full_name|default:request.user.username }}<br>
+    <span class="muted">{{ request.user.get_role_display }}</span><br>
+    <a href="{% url 'accounts:password_change' %}" style="color:#9db8e8">Change password</a><br>
+    <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button class="linklike">Sign out</button></form>
+  </div>
+</aside>
+<main>
+  {% if messages %}<ul class="msgs" role="status">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+</div>
+{% block scripts %}{% endblock %}
+</body></html>

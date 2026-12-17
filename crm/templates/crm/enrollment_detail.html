@@ -1,0 +1,36 @@
+{% extends "crm/base.html" %}{% load crm_tags %}
+{% block title %}{{ e.student.full_name }} – {{ e.course.name }}{% endblock %}
+{% block content %}
+{% can 'fees.edit' as cfe %}{% can 'reminders' as crem %}{% can 'enroll' as cen %}
+<div class="head"><div><h1>{{ e.student.full_name }}</h1><p>{{ e.course.name }}{% if e.batch %} · {{ e.batch.name }}{% endif %} · <span class="badge s-{{ e.status|lower }}">{{ e.get_status_display }}</span></p></div>
+<div class="actions">
+  {% if cfe and e.balance_db > 0 %}<a class="btn" href="{% url 'crm:payment_new' e.pk %}">Record payment</a>{% endif %}
+  {% if crem and e.balance_db > 0 %}<form method="post" action="{% url 'crm:enrollment_remind' e.pk %}">{% csrf_token %}<button class="btn ghost">Send WhatsApp reminder</button></form>{% endif %}
+  {% if crem and e.balance_db > 0 %}{% wa_button 'enrollment' e.pk %}{% endif %}
+  {% if cfe %}<a class="btn ghost" href="{% url 'crm:installment_plan' e.pk %}">Installment plan</a>{% endif %}
+  {% if cen %}<a class="btn ghost" href="{% url 'crm:enrollment_edit' e.pk %}">Edit fee</a>{% endif %}
+  <a class="btn ghost" href="{% url 'crm:enrollment_bill' e.pk %}" target="_blank" title="Total fee, paid and the balance due for clearance">Bill (PDF)</a>
+  <a class="btn ghost" href="{% url 'crm:student_detail' e.student.pk %}">Student profile</a>
+</div></div>
+{% if crem and not whatsapp_ready %}<div class="note">WhatsApp is not connected yet, so reminders are saved as “simulated” and nothing is sent. See the README to connect it.</div>{% endif %}
+<div class="grid g3">
+  <div class="panel stat"><div class="n">{{ e.net_fee_db|money }}</div><div class="l">Net fee ({{ e.total_fee|money }} − {{ e.discount|money }} discount)</div></div>
+  <div class="panel stat ok"><div class="n">{{ e.paid_db|money }}</div><div class="l">Paid</div></div>
+  <div class="panel stat {% if e.balance_db > 0 %}bad{% else %}ok{% endif %}"><div class="n">{{ e.balance_db|money }}</div><div class="l">{% if e.balance_db > 0 %}Pending{% else %}Fully paid{% endif %}{% if due.due_now > 0 %} · {{ due.due_now|money }} overdue{% endif %}</div></div>
+</div>
+<div class="grid g2">
+<div class="panel"><h2>Installments</h2>
+{% if installments %}<table><tr><th>Installment</th><th>Due</th><th class="num">Amount</th></tr>
+{% for i in installments %}<tr><td>{{ i.label }}</td><td {% if i.due_date < today and e.balance_db > 0 %}class="over"{% endif %}>{{ i.due_date|date:"j M Y" }}</td><td class="num">{{ i.amount|money }}</td></tr>{% endfor %}</table>
+{% else %}<div class="empty">No installment plan.{% if e.due_date %} Final due date: {{ e.due_date|date:"j M Y" }}.{% endif %}</div>{% endif %}</div>
+<div class="panel"><h2>Payments</h2>
+{% if payments %}<table><tr><th>Receipt</th><th>Date</th><th>Method</th><th class="num">Amount</th><th></th></tr>
+{% for p in payments %}<tr {% if p.is_void %}style="opacity:.55"{% endif %}><td><a href="{% url 'crm:receipt' p.pk %}">{{ p.receipt_no }}</a>{% if p.is_void %} <span class="badge s-void">Void</span>{% endif %}</td>
+<td>{{ p.date|date:"j M Y" }}</td><td>{{ p.get_method_display }}</td><td class="num">{{ p.amount|money }}</td>
+<td>{% if cfe and not p.is_void %}<a class="btn danger sm" href="{% url 'crm:payment_void' p.pk %}">Void</a>{% endif %}</td></tr>{% endfor %}</table>
+{% else %}<div class="empty">No payments yet.</div>{% endif %}</div>
+</div>
+{% if messages_log %}<div class="panel"><h2>WhatsApp messages sent</h2><table>
+{% for m in messages_log %}<tr><td>{{ m.created_at|date:"j M, H:i" }}</td><td><span class="badge s-{{ m.status|lower }}">{{ m.get_status_display }}</span></td>
+<td>{{ m.body_preview|truncatechars:100 }}{% if m.error %} <span class="over">{{ m.error }}</span>{% endif %}</td></tr>{% endfor %}</table></div>{% endif %}
+{% endblock %}

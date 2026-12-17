@@ -1,0 +1,25 @@
+{% extends "crm/base.html" %}{% load crm_tags %}
+{% block title %}Import {{ run.filename }}{% endblock %}
+{% block content %}
+<div class="head"><div><h1>{% if run.status == 'PREVIEW' %}Preview{% else %}Import{% endif %}: {{ run.filename }}</h1>
+<p>{{ run.get_status_display }} · {{ student_total }} student rows · {{ expense_total }} expenses</p></div>
+<div class="actions">
+{% if run.status == 'PREVIEW' %}
+  <form method="post" action="{% url 'crm:import_run' run.pk %}" onsubmit="return confirm('Import everything shown here?')">{% csrf_token %}<button class="btn">Import now</button></form>
+  <form method="post" action="{% url 'crm:import_discard' run.pk %}">{% csrf_token %}<button class="btn ghost">Discard</button></form>
+{% elif run.status == 'DONE' %}
+  <form method="post" action="{% url 'crm:import_undo' run.pk %}" onsubmit="return confirm('Remove everything this import added?')">{% csrf_token %}<button class="btn danger">Undo this import</button></form>
+{% endif %}
+<a class="btn ghost" href="{% url 'crm:import_index' %}">Back</a></div></div>
+{% if counts %}<div class="note"><strong>Created:</strong> {% for k, n in counts.items %}{{ n }} {{ k }}{% if not forloop.last %}, {% endif %}{% endfor %}.</div>{% endif %}
+<div class="panel tablewrap"><h2>Month by month: this import vs the totals in your sheet</h2>
+<table><tr><th>Block</th><th class="num">Students</th><th class="num">Fees</th><th class="num">Paid</th><th class="num">Pending</th><th class="num">Expenses</th><th class="num">Sheet’s fee total</th><th class="num">Sheet’s paid total</th><th class="num">Sheet’s expense total</th></tr>
+{% for b in blocks %}<tr><td>{{ b.label }}</td><td class="num">{{ b.students }}</td><td class="num">{{ b.fee|money }}</td><td class="num">{{ b.paid|money }}</td><td class="num">{{ b.pending|money }}</td><td class="num">{{ b.expense|money }}</td>
+<td class="num {% if b.fee_diff %}over{% endif %}">{% if b.sheet_fee %}{{ b.sheet_fee|money }}{% else %}—{% endif %}{% if b.fee_diff %}<div class="muted">diff {{ b.fee_diff }}</div>{% endif %}</td>
+<td class="num {% if b.paid_diff %}over{% endif %}">{% if b.sheet_paid %}{{ b.sheet_paid|money }}{% else %}—{% endif %}{% if b.paid_diff %}<div class="muted">diff {{ b.paid_diff }}</div>{% endif %}</td>
+<td class="num {% if b.exp_diff %}over{% endif %}">{% if b.sheet_expense %}{{ b.sheet_expense|money }}{% else %}—{% endif %}{% if b.exp_diff %}<div class="muted">diff {{ b.exp_diff }}</div>{% endif %}</td></tr>{% endfor %}</table>
+<p class="muted">“Fees” here are fee minus any discount implied by your “left” column. Small differences are expected where the sheet had blank fees or its own totals were not updated; a red difference tells you which month to look at.</p></div>
+<div class="panel"><h2>Things to check ({{ warnings|length }})</h2>
+{% if warnings %}<details><summary>Show the list</summary><table>{% for row, text in warnings|slice:":400" %}<tr><td class="num">row {{ row }}</td><td>{{ text }}</td></tr>{% endfor %}</table>
+{% if warnings|length > 400 %}<p class="muted">Showing the first 400.</p>{% endif %}</details>{% else %}<span class="muted">Nothing to flag.</span>{% endif %}</div>
+{% endblock %}

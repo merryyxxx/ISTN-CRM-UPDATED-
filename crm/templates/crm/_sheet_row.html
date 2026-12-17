@@ -1,0 +1,16 @@
+{% load crm_tags %}<tr class="srow{% if not lead %} draft{% endif %}"{% if lead %} data-id="{{ lead.pk }}"{% endif %}>
+  <td class="sel">{% if lead %}<input type="checkbox" class="rowsel" aria-label="Select this row">{% endif %}</td>
+  <td class="rn">{% if lead %}{{ forloop.counter|default:"•" }}{% else %}+{% endif %}</td>
+  <td><input type="text" data-field="name" value="{{ lead.name|default:'' }}" {% if not can_edit %}disabled{% endif %} placeholder="{% if not lead %}Type a new lead…{% endif %}" aria-label="Name"></td>
+  <td><input type="text" data-field="phone" value="{{ lead.phone|phone_local }}" {% if not can_edit %}disabled{% endif %} inputmode="tel" aria-label="Phone"></td>
+  <td><select data-field="course_interest" {% if not can_edit %}disabled{% endif %} {% if not lead and sheet.course_id %}data-default="{{ sheet.course_id }}"{% endif %} aria-label="Course">
+    <option value="">—</option>{% for c in courses %}<option value="{{ c.pk }}" {% if lead %}{% if lead.course_interest_id == c.pk %}selected{% endif %}{% elif sheet.course_id == c.pk %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></td>
+  <td><select data-field="source" {% if not can_edit %}disabled{% endif %} data-default="OTHER" aria-label="Source">{% for v, l in sources %}<option value="{{ v }}" {% if lead.source == v or not lead and v == 'OTHER' %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></td>
+  <td><select data-field="status" class="st s-{{ lead.status|default:'new'|lower }}" data-default="NEW" {% if not can_edit %}disabled{% endif %} aria-label="Status">{% for v, l in statuses %}<option value="{{ v }}" {% if lead.status == v or not lead and v == 'NEW' %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></td>
+  <td><input type="date" data-field="next_followup" value="{{ lead.next_followup|date:'Y-m-d' }}" {% if not can_edit %}disabled{% endif %} {% if lead and lead.is_open and lead.next_followup and lead.next_followup <= today %}class="over"{% endif %} aria-label="Next follow-up"></td>
+  <td><input type="text" data-field="notes" value="{{ lead.notes|default:'' }}" {% if not can_edit %}disabled{% endif %} aria-label="Notes"></td>
+  <td><select data-field="assigned_to" {% if not can_edit %}disabled{% endif %} aria-label="Assigned to"><option value="">—</option>{% for u in users %}<option value="{{ u.pk }}" {% if lead.assigned_to_id == u.pk %}selected{% endif %}>{{ u }}</option>{% endfor %}</select></td>
+  <td class="muted lastc">{% if lead.last_contacted %}{{ lead.last_contacted|date:"j M" }}{% endif %}</td>
+  <td class="acts">{% if lead %}{% if can_msg and not lead.whatsapp_opt_out %}<a class="wa" data-base="{% url 'crm:wa_open' 'lead' lead.pk %}" href="{% url 'crm:wa_open' 'lead' lead.pk %}" target="_blank" rel="noopener" title="Open WhatsApp chat with the selected message">WhatsApp</a>{% endif %}
+    <a href="{% url 'crm:lead_detail' lead.pk %}" title="Open lead page">Open</a>{% endif %}</td>
+</tr>

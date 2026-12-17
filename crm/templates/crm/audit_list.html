@@ -1,0 +1,12 @@
+{% extends "crm/base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Audit log</h1><p>Who did what, and when. Field values are never stored here, only which fields changed.</p></div></div>
+<form class="filters" method="get"><input name="user" value="{{ f.user }}" placeholder="Username" aria-label="Username">
+<select name="action" aria-label="Action"><option value="">Any action</option>{% for a in actions %}<option {% if f.action == a %}selected{% endif %}>{{ a }}</option>{% endfor %}</select>
+<input name="q" value="{{ f.q }}" placeholder="Record or detail" aria-label="Search"><button class="btn ghost">Filter</button></form>
+<div class="panel tablewrap"><table><tr><th>When</th><th>User</th><th>Action</th><th>Record</th><th>Detail</th><th>IP</th></tr>
+{% for a in page %}<tr><td>{{ a.created_at|date:"j M Y, H:i:s" }}</td><td>{{ a.username|default:"—" }}</td><td><span class="badge">{{ a.action }}</span></td>
+<td>{% if a.model %}{{ a.model }}: {{ a.object_repr }}{% endif %}</td><td>{{ a.detail }}</td><td>{{ a.ip|default:"" }}</td></tr>{% endfor %}</table>
+{% include "crm/_pager.html" %}</div>
+{% endblock %}
